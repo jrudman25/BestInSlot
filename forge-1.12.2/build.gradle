@@ -84,4 +84,10 @@ processResources {
     }
 }
 
+jar {
+    from('../LICENSE') {
+        into 'META-INF'
+    }
+}
+
 jar.finalizedBy('reobfJar')

@@ -28,6 +28,12 @@ base {
     archivesName = "${mod_id}-neoforge-${minecraft_version}"
 }
 
+jar {
+    from('LICENSE') {
+        into 'META-INF'
+    }
+}
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 runs {
