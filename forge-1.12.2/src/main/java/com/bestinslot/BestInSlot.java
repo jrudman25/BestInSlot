@@ -10,7 +10,7 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 public final class BestInSlot {
     public static final String MODID = "bestinslot";
     public static final String NAME = "Best In Slot";
-    public static final String VERSION = "0.2.0";
+    public static final String VERSION = BuildVersion.VERSION;
 
     @SidedProxy(
             clientSide = "com.bestinslot.client.ClientProxy",

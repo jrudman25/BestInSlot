@@ -12,7 +12,7 @@
 - `.\gradlew.bat build` — builds the 1.21.1 NeoForge JAR at `build/libs/bestinslot-{version}.jar`
 - `cd forge-1.12.2; .\gradlew.bat build` — builds the 1.12.2 Forge JAR (run with Java 8)
 - `.\gradlew.bat runClient` — launches the 1.21.1 NeoForge development client
-- Version is set in `gradle.properties` → `mod_version`
+- Versions are set by `mod_version` in each build's `gradle.properties`; the Forge 1.12.2 build generates its Java version constant from that property
 - Changing `gradle.properties` invalidates config cache (~9min rebuild); Java-only changes rebuild in ~5-15s
 
 ## Source Map

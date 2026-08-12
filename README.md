@@ -51,14 +51,6 @@ cd forge-1.12.2
 
 Output: `forge-1.12.2/build/libs/bestinslot-forge-1.12.2-<version>.jar`
 
-## Publishing a GitHub release
-
-For a release such as `v0.2.0`, first set the same `mod_version` in both `gradle.properties` files, build both targets, and attach both resulting JARs to the same GitHub release. Give the release a matching tag (for example, `v0.2.0`) and make the supported Minecraft/loader versions visible in the release notes.
-
-The included GitHub Actions workflow does **not** create a GitHub Release or publish a download. It runs on every push, pull request, and manual dispatch; it builds both targets; then it saves each JAR as a separately named workflow artifact. Those artifacts are useful for testing before release, but they are not the permanent user-facing downloads on GitHub's Releases page.
-
-If the two targets begin receiving different feature sets, give each artifact a distinct mod version and publish separate GitHub releases instead.
-
 ## License
 
 [MIT](LICENSE)

@@ -21,6 +21,26 @@ compileJava {
     options.encoding = 'UTF-8'
 }
 
+def generatedVersionDir = file("$buildDir/generated/sources/version")
+def generatedVersionSource = file("$generatedVersionDir/com/bestinslot/BuildVersion.java")
+task generateVersionSource {
+    inputs.property 'version', project.version
+    outputs.file generatedVersionSource
+    doLast {
+        generatedVersionSource.parentFile.mkdirs()
+        generatedVersionSource.setText("""package com.bestinslot;
+
+public final class BuildVersion {
+    public static final String VERSION = \"${project.version}\";
+
+    private BuildVersion() {
+    }
+}
+""", 'UTF-8')
+    }
+}
+compileJava.dependsOn generateVersionSource
+
 def mainSourceSet = project.convention
         .getPlugin(org.gradle.api.plugins.JavaPluginConvention)
         .sourceSets
@@ -49,7 +69,7 @@ dependencies {
 sourceSets {
     main {
         java {
-            srcDirs '../common/src/main/java', 'src/main/java'
+            srcDirs '../common/src/main/java', 'src/main/java', generatedVersionDir
         }
         resources {
             srcDirs 'src/main/resources'
