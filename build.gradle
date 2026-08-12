@@ -12,16 +12,20 @@ version = mod_version
 group = mod_group_id
 
 sourceSets.main.resources {
-    srcDir('src/generated/resources')
+    srcDirs('neoforge-1.21.1/src/main/resources', 'neoforge-1.21.1/src/generated/resources')
     exclude("**/*.bbmodel")
-    exclude("src/generated/**/.cache")
+    exclude("**/.cache")
+}
+
+sourceSets.main.java {
+    srcDirs('common/src/main/java', 'neoforge-1.21.1/src/main/java')
 }
 
 repositories {
 }
 
 base {
-    archivesName = mod_id
+    archivesName = "${mod_id}-neoforge-${minecraft_version}"
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -37,13 +41,8 @@ runs {
         systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
     }
 
-    server {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        argument '--nogui'
-    }
-
     data {
-        arguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        arguments.addAll '--mod', project.mod_id, '--all', '--output', file('neoforge-1.21.1/src/generated/resources/').getAbsolutePath(), '--existing', file('neoforge-1.21.1/src/main/resources/').getAbsolutePath()
     }
 }
 

@@ -4,19 +4,24 @@
 - **Type**: Client-side Minecraft mod
 - **Mod ID**: `bestinslot`
 - **Package**: `com.bestinslot`
-- **Loader**: NeoForge 21.1.219+ (Minecraft 1.21.1)
-- **Java**: 21 (compiled), 24 (runtime compatible)
-- **Build**: Gradle 8.14, NeoGradle 7.1.25
+- **Loaders**: NeoForge 21.1.219+ (Minecraft 1.21.1) and Forge 14.23.5.2860 (Minecraft 1.12.2)
+- **Java**: 21 (NeoForge compilation), 8 (Forge 1.12.2 compilation)
+- **Build**: Gradle 8.14/NeoGradle 7.1.25 for 1.21.1; Gradle 4.10.3/ForgeGradle 3.0.197 for 1.12.2
 
 ## Build Commands
-- `.\gradlew.bat build` — outputs `build/libs/bestinslot-{version}.jar`
-- `.\gradlew.bat runClient` — launches Minecraft with mod loaded
+- `.\gradlew.bat build` — builds the 1.21.1 NeoForge JAR at `build/libs/bestinslot-{version}.jar`
+- `cd forge-1.12.2; .\gradlew.bat build` — builds the 1.12.2 Forge JAR (run with Java 8)
+- `.\gradlew.bat runClient` — launches the 1.21.1 NeoForge development client
 - Version is set in `gradle.properties` → `mod_version`
 - Changing `gradle.properties` invalidates config cache (~9min rebuild); Java-only changes rebuild in ~5-15s
 
 ## Source Map
 ```
-src/main/java/com/bestinslot/
+common/src/main/java/com/bestinslot/client/query/
+├── ItemCategory.java                        — Shared Java-8-compatible category enum
+└── SortCriteria.java                        — Shared Java-8-compatible sort enum
+
+neoforge-1.21.1/src/main/java/com/bestinslot/
 ├── BestInSlot.java                          — @Mod entrypoint, registers client events via FMLEnvironment dist check
 └── client/
     ├── ClientEvents.java                    — Keybind (GLFW_KEY_B), client tick handler opens BestInSlotScreen
@@ -29,9 +34,18 @@ src/main/java/com/bestinslot/
         ├── SortCriteria.java                — Enum: DPS, ATTACK_DAMAGE, ATTACK_SPEED, ARMOR, ARMOR_TOUGHNESS, KNOCKBACK_RESISTANCE, DURABILITY, MINING_SPEED
         └── CategorizedItem.java             — Record: (ItemStack stack, Map<SortCriteria, Double> stats)
 
-src/main/resources/
+neoforge-1.21.1/src/main/resources/
 ├── META-INF/neoforge.mods.toml             — Mod metadata, dependencies (CLIENT side only)
 └── assets/bestinslot/lang/en_us.json        — Translation keys: screen.bestinslot.title, key.bestinslot.open, key.categories.bestinslot
+
+forge-1.12.2/src/main/java/com/bestinslot/
+├── BestInSlot.java                          — Legacy @Mod entrypoint and sided proxy
+├── CommonProxy.java                         — Server-safe proxy
+└── client/                                  — Java-8 `GuiScreen`, keybind, and legacy attribute implementation
+
+forge-1.12.2/src/main/resources/
+├── mcmod.info                               — Legacy Forge metadata
+└── assets/bestinslot/lang/en_us.lang        — Legacy translation keys
 ```
 
 ## Architecture

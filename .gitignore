@@ -23,6 +23,7 @@ bin/
 Thumbs.db
 
 # Misc
+.tools/
 *.md
 !AGENTS.md
 !README.md

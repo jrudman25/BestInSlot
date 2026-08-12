@@ -1,0 +1,203 @@
+package com.bestinslot.client.query;
+
+import com.google.common.collect.Multimap;
+import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.ai.attributes.AttributeModifier;
+import net.minecraft.inventory.EntityEquipmentSlot;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemArmor;
+import net.minecraft.item.ItemBow;
+import net.minecraft.item.ItemHoe;
+import net.minecraft.item.ItemPickaxe;
+import net.minecraft.item.ItemSpade;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemTool;
+import net.minecraft.init.Blocks;
+import net.minecraft.block.state.IBlockState;
+import net.minecraftforge.fml.common.registry.ForgeRegistries;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Legacy Forge attribute scanner. It deliberately reads each stack's attribute map so that
+ * vanilla items and modded items which implement Forge's normal attribute contract are ranked.
+ */
+public final class AttributeQueryProvider implements ItemQueryProvider {
+    private static final double BASE_ATTACK_DAMAGE = 1.0;
+    private static final double BASE_ATTACK_SPEED = 4.0;
+
+    @Override
+    public List<CategorizedItem> query(ItemCategory category, SortCriteria sort, final boolean ascending) {
+        List<CategorizedItem> results = new ArrayList<CategorizedItem>();
+        for (Item item : ForgeRegistries.ITEMS) {
+            ItemStack stack = new ItemStack(item);
+            if (stack.isEmpty()) {
+                continue;
+            }
+
+            CategorizedItem result = classify(stack, category);
+            if (result != null) {
+                results.add(result);
+            }
+        }
+
+        results.sort((left, right) -> {
+            int comparison = Double.compare(left.getStat(sort), right.getStat(sort));
+            return ascending ? comparison : -comparison;
+        });
+        return results;
+    }
+
+    @Nullable
+    private CategorizedItem classify(ItemStack stack, ItemCategory category) {
+        switch (category) {
+            case MELEE_WEAPONS:
+                return classifyMelee(stack);
+            case HELMET:
+                return classifyArmor(stack, EntityEquipmentSlot.HEAD);
+            case CHESTPLATE:
+                return classifyArmor(stack, EntityEquipmentSlot.CHEST);
+            case LEGGINGS:
+                return classifyArmor(stack, EntityEquipmentSlot.LEGS);
+            case BOOTS:
+                return classifyArmor(stack, EntityEquipmentSlot.FEET);
+            case PICKAXE:
+                return classifyTool(stack, ToolType.PICKAXE);
+            case SHOVEL:
+                return classifyTool(stack, ToolType.SHOVEL);
+            case HOE:
+                return classifyTool(stack, ToolType.HOE);
+            case RANGED_WEAPONS:
+                return classifyRanged(stack);
+            default:
+                return null;
+        }
+    }
+
+    @Nullable
+    private CategorizedItem classifyMelee(ItemStack stack) {
+        Multimap<String, AttributeModifier> modifiers = stack.getAttributeModifiers(EntityEquipmentSlot.MAINHAND);
+        double attackDamage = modifierTotal(modifiers, SharedMonsterAttributes.ATTACK_DAMAGE);
+        if (!modifiers.containsKey(SharedMonsterAttributes.ATTACK_DAMAGE.getName())) {
+            return null;
+        }
+        double attackSpeed = modifierTotal(modifiers, SharedMonsterAttributes.ATTACK_SPEED);
+
+        Map<SortCriteria, Double> stats = baseStats();
+        double effectiveDamage = BASE_ATTACK_DAMAGE + attackDamage;
+        double effectiveSpeed = BASE_ATTACK_SPEED + attackSpeed;
+        stats.put(SortCriteria.ATTACK_DAMAGE, effectiveDamage);
+        stats.put(SortCriteria.ATTACK_SPEED, effectiveSpeed);
+        stats.put(SortCriteria.DPS, effectiveDamage * effectiveSpeed);
+        stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
+        return new CategorizedItem(stack, stats);
+    }
+
+    @Nullable
+    private CategorizedItem classifyArmor(ItemStack stack, EntityEquipmentSlot slot) {
+        Item item = stack.getItem();
+        if (!(item instanceof ItemArmor) || ((ItemArmor) item).armorType != slot) {
+            return null;
+        }
+
+        Multimap<String, AttributeModifier> modifiers = stack.getAttributeModifiers(slot);
+        Map<SortCriteria, Double> stats = baseStats();
+        stats.put(SortCriteria.ARMOR, modifierTotal(modifiers, SharedMonsterAttributes.ARMOR));
+        stats.put(SortCriteria.ARMOR_TOUGHNESS, modifierTotal(modifiers, SharedMonsterAttributes.ARMOR_TOUGHNESS));
+        stats.put(SortCriteria.KNOCKBACK_RESISTANCE,
+                modifierTotal(modifiers, SharedMonsterAttributes.KNOCKBACK_RESISTANCE));
+        stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
+        return new CategorizedItem(stack, stats);
+    }
+
+    @Nullable
+    private CategorizedItem classifyTool(ItemStack stack, ToolType toolType) {
+        Item item = stack.getItem();
+        boolean concreteMatch = toolType.matches(item);
+        float miningSpeed = stack.getDestroySpeed(toolType.getRepresentativeBlock());
+        if (!concreteMatch && (!(item instanceof ItemTool) || miningSpeed <= 1.0F)) {
+            return null;
+        }
+
+        Multimap<String, AttributeModifier> modifiers = stack.getAttributeModifiers(EntityEquipmentSlot.MAINHAND);
+        Map<SortCriteria, Double> stats = baseStats();
+        stats.put(SortCriteria.MINING_SPEED, (double) miningSpeed);
+        stats.put(SortCriteria.ATTACK_DAMAGE,
+                BASE_ATTACK_DAMAGE + modifierTotal(modifiers, SharedMonsterAttributes.ATTACK_DAMAGE));
+        stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
+        return new CategorizedItem(stack, stats);
+    }
+
+    @Nullable
+    private CategorizedItem classifyRanged(ItemStack stack) {
+        if (!(stack.getItem() instanceof ItemBow)) {
+            return null;
+        }
+        Map<SortCriteria, Double> stats = baseStats();
+        stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
+        return new CategorizedItem(stack, stats);
+    }
+
+    private static Map<SortCriteria, Double> baseStats() {
+        return new EnumMap<SortCriteria, Double>(SortCriteria.class);
+    }
+
+    private static double durabilityOf(ItemStack stack) {
+        return stack.getMaxDamage() > 0 ? stack.getMaxDamage() : Double.MAX_VALUE;
+    }
+
+    private static double modifierTotal(Multimap<String, AttributeModifier> modifiers,
+                                        net.minecraft.entity.ai.attributes.IAttribute attribute) {
+        double total = 0.0;
+        for (AttributeModifier modifier : modifiers.get(attribute.getName())) {
+            // Vanilla item attributes use operation 0 (addition). Keeping the amount mirrors
+            // 1.12.2's displayed base item values and handles normal Forge mod items too.
+            total += modifier.getAmount();
+        }
+        return total;
+    }
+
+    private enum ToolType {
+        PICKAXE {
+            @Override
+            boolean matches(Item item) {
+                return item instanceof ItemPickaxe;
+            }
+
+            @Override
+            IBlockState getRepresentativeBlock() {
+                return Blocks.STONE.getDefaultState();
+            }
+        },
+        SHOVEL {
+            @Override
+            boolean matches(Item item) {
+                return item instanceof ItemSpade;
+            }
+
+            @Override
+            IBlockState getRepresentativeBlock() {
+                return Blocks.DIRT.getDefaultState();
+            }
+        },
+        HOE {
+            @Override
+            boolean matches(Item item) {
+                return item instanceof ItemHoe;
+            }
+
+            @Override
+            IBlockState getRepresentativeBlock() {
+                return Blocks.HAY_BLOCK.getDefaultState();
+            }
+        };
+
+        abstract boolean matches(Item item);
+
+        abstract IBlockState getRepresentativeBlock();
+    }
+}
