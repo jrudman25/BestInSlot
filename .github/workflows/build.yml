@@ -1,0 +1,44 @@
+name: Build download artifacts
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  neoforge-1_21_1:
+    name: NeoForge 1.21.1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - run: chmod +x gradlew && ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bestinslot-neoforge-1.21.1
+          path: build/libs/bestinslot-neoforge-1.21.1-*.jar
+          if-no-files-found: error
+
+  forge-1_12_2:
+    name: Forge 1.12.2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: gradle
+      - run: chmod +x forge-1.12.2/gradlew && cd forge-1.12.2 && ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bestinslot-forge-1.12.2
+          path: forge-1.12.2/build/libs/bestinslot-forge-1.12.2-*.jar
+          if-no-files-found: error
