@@ -81,15 +81,15 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
     @Nullable
     private CategorizedItem classifyMelee(ItemStack stack) {
         Multimap<String, AttributeModifier> modifiers = stack.getAttributeModifiers(EntityEquipmentSlot.MAINHAND);
-        double attackDamage = modifierTotal(modifiers, SharedMonsterAttributes.ATTACK_DAMAGE);
         if (!modifiers.containsKey(SharedMonsterAttributes.ATTACK_DAMAGE.getName())) {
             return null;
         }
-        double attackSpeed = modifierTotal(modifiers, SharedMonsterAttributes.ATTACK_SPEED);
 
         Map<SortCriteria, Double> stats = baseStats();
-        double effectiveDamage = BASE_ATTACK_DAMAGE + attackDamage;
-        double effectiveSpeed = BASE_ATTACK_SPEED + attackSpeed;
+        double effectiveDamage = attributeValue(
+                modifiers, SharedMonsterAttributes.ATTACK_DAMAGE, BASE_ATTACK_DAMAGE);
+        double effectiveSpeed = attributeValue(
+                modifiers, SharedMonsterAttributes.ATTACK_SPEED, BASE_ATTACK_SPEED);
         stats.put(SortCriteria.ATTACK_DAMAGE, effectiveDamage);
         stats.put(SortCriteria.ATTACK_SPEED, effectiveSpeed);
         stats.put(SortCriteria.DPS, effectiveDamage * effectiveSpeed);
@@ -106,10 +106,11 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
 
         Multimap<String, AttributeModifier> modifiers = stack.getAttributeModifiers(slot);
         Map<SortCriteria, Double> stats = baseStats();
-        stats.put(SortCriteria.ARMOR, modifierTotal(modifiers, SharedMonsterAttributes.ARMOR));
-        stats.put(SortCriteria.ARMOR_TOUGHNESS, modifierTotal(modifiers, SharedMonsterAttributes.ARMOR_TOUGHNESS));
+        stats.put(SortCriteria.ARMOR, attributeValue(modifiers, SharedMonsterAttributes.ARMOR, 0.0));
+        stats.put(SortCriteria.ARMOR_TOUGHNESS,
+                attributeValue(modifiers, SharedMonsterAttributes.ARMOR_TOUGHNESS, 0.0));
         stats.put(SortCriteria.KNOCKBACK_RESISTANCE,
-                modifierTotal(modifiers, SharedMonsterAttributes.KNOCKBACK_RESISTANCE));
+                attributeValue(modifiers, SharedMonsterAttributes.KNOCKBACK_RESISTANCE, 0.0));
         stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
         return new CategorizedItem(stack, stats);
     }
@@ -127,7 +128,7 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
         Map<SortCriteria, Double> stats = baseStats();
         stats.put(SortCriteria.MINING_SPEED, (double) miningSpeed);
         stats.put(SortCriteria.ATTACK_DAMAGE,
-                BASE_ATTACK_DAMAGE + modifierTotal(modifiers, SharedMonsterAttributes.ATTACK_DAMAGE));
+                attributeValue(modifiers, SharedMonsterAttributes.ATTACK_DAMAGE, BASE_ATTACK_DAMAGE));
         stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
         return new CategorizedItem(stack, stats);
     }
@@ -150,15 +151,27 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
         return stack.getMaxDamage() > 0 ? stack.getMaxDamage() : Double.MAX_VALUE;
     }
 
-    private static double modifierTotal(Multimap<String, AttributeModifier> modifiers,
-                                        net.minecraft.entity.ai.attributes.IAttribute attribute) {
-        double total = 0.0;
+    private static double attributeValue(Multimap<String, AttributeModifier> modifiers,
+                                         net.minecraft.entity.ai.attributes.IAttribute attribute,
+                                         double baseValue) {
+        double value = baseValue;
         for (AttributeModifier modifier : modifiers.get(attribute.getName())) {
-            // Vanilla item attributes use operation 0 (addition). Keeping the amount mirrors
-            // 1.12.2's displayed base item values and handles normal Forge mod items too.
-            total += modifier.getAmount();
+            if (modifier.getOperation() == 0) {
+                value += modifier.getAmount();
+            }
         }
-        return total;
+        double valueAfterAdditions = value;
+        for (AttributeModifier modifier : modifiers.get(attribute.getName())) {
+            if (modifier.getOperation() == 1) {
+                value += valueAfterAdditions * modifier.getAmount();
+            }
+        }
+        for (AttributeModifier modifier : modifiers.get(attribute.getName())) {
+            if (modifier.getOperation() == 2) {
+                value *= 1.0 + modifier.getAmount();
+            }
+        }
+        return attribute.clampValue(value);
     }
 
     private enum ToolType {

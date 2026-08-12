@@ -4,7 +4,9 @@
 - **Type**: Client-side Minecraft mod
 - **Mod ID**: `bestinslot`
 - **Package**: `com.bestinslot`
-- **Loaders**: NeoForge 21.1.219+ (Minecraft 1.21.1) and Forge 14.23.5.2860 (Minecraft 1.12.2)
+- **Loader build targets**: NeoForge 21.1.219 (Minecraft 1.21.1) and Forge 14.23.5.2860 (Minecraft 1.12.2)
+- **Runtime declarations**: NeoForge 21.1.219 or later 21.1.x with exactly Minecraft 1.21.1; legacy build declares exactly Minecraft 1.12.2 with no Forge minimum
+- **Compatibility evidence**: Build targets are not a runtime-tested loader matrix; verify other loader releases by launching the same release JAR and exercising the item browser
 - **Java**: 21 (NeoForge compilation), 8 (Forge 1.12.2 compilation)
 - **Build**: Gradle 8.14/NeoGradle 7.1.25 for 1.21.1; Gradle 4.10.3/ForgeGradle 3.0.197 for 1.12.2
 

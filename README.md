@@ -8,10 +8,19 @@ Download **one** JAR for the Minecraft installation you use. Do not install both
 
 | Minecraft and loader | Download file | Install location |
 | --- | --- | --- |
-| 1.21.1 with NeoForge 21.1.219 or newer | `bestinslot-neoforge-1.21.1-<version>.jar` | `.minecraft/mods` |
-| 1.12.2 with Forge 14.23.5.2860 | `bestinslot-forge-1.12.2-<version>.jar` | `.minecraft/mods` |
+| 1.21.1 with NeoForge 21.1.219 or later 21.1.x | `bestinslot-neoforge-1.21.1-<version>.jar` | `.minecraft/mods` |
+| 1.12.2 with Forge | `bestinslot-forge-1.12.2-<version>.jar` | `.minecraft/mods` |
 
 The mod is client-side only. It does not need to be installed on a server.
+
+### Loader compatibility
+
+The loader version used to compile a mod is not necessarily the only version that can run it. This project distinguishes build targets from runtime compatibility:
+
+- The NeoForge JAR is built against **21.1.219**. Its metadata requires exactly Minecraft **1.21.1** and NeoForge **21.1.219 or newer**. Because NeoForge's first two version components identify the Minecraft version, that means 21.1.219 or later **21.1.x** releases in a valid Minecraft 1.21.1 installation.
+- The Forge JAR is built against **14.23.5.2860**, but it declares only Minecraft **1.12.2** and no minimum Forge build. Therefore, 2860 is a build target, not an established exclusive or minimum runtime version.
+
+A successful build checks compatibility with the development APIs, not runtime compatibility across loader releases. The repository does not currently record a smoke-tested loader matrix. Compatibility with a specific Forge build, or with a newer NeoForge 21.1.x build, is confirmed by launching the same release JAR on that loader and exercising the item browser. See the official [Forge 1.12.2 downloads](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.12.2.html) and [NeoForge versioning documentation](https://docs.neoforged.net/docs/1.21.1/gettingstarted/versioning/) for the available releases and version scheme.
 
 In-game, press **B** (configurable in Minecraft's Controls menu) to open the screen. Select a category, click a statistic to sort it, click the same statistic again to reverse the order, and hover an icon for its vanilla tooltip.
 

@@ -46,7 +46,7 @@ public class BestInSlotScreen extends Screen {
         contentTop = PADDING;
         contentHeight = totalHeight;
 
-        visibleRows = (contentHeight - TAB_HEIGHT - SORT_BAR_HEIGHT - PADDING) / ROW_HEIGHT;
+        visibleRows = Math.max(1, (contentHeight - TAB_HEIGHT - SORT_BAR_HEIGHT - PADDING) / ROW_HEIGHT);
 
         buildWidgets();
         refreshItems();

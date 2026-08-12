@@ -1,8 +1,9 @@
 package com.bestinslot.client.query;
 
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.*;
@@ -66,25 +67,21 @@ public class AttributeQueryProvider implements ItemQueryProvider {
         ItemAttributeModifiers modifiers = stack.getAttributeModifiers();
         if (modifiers.modifiers().isEmpty()) return null;
 
-        double attackDamage = 0;
-        double attackSpeed = 0;
         boolean hasAttackDamage = false;
-
         for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
-            if (!matchesSlotGroup(entry.slot(), EquipmentSlotGroup.MAINHAND)) continue;
-
-            if (entry.attribute() == Attributes.ATTACK_DAMAGE) {
-                attackDamage += resolveModifierValue(entry.modifier());
+            if (entry.slot().test(EquipmentSlot.MAINHAND)
+                    && entry.attribute() == Attributes.ATTACK_DAMAGE) {
                 hasAttackDamage = true;
-            } else if (entry.attribute() == Attributes.ATTACK_SPEED) {
-                attackSpeed += resolveModifierValue(entry.modifier());
+                break;
             }
         }
 
         if (!hasAttackDamage) return null;
 
-        double effectiveDamage = BASE_ATTACK_DAMAGE + attackDamage;
-        double effectiveSpeed = BASE_ATTACK_SPEED + attackSpeed;
+        double effectiveDamage = attributeValue(
+                modifiers, Attributes.ATTACK_DAMAGE, EquipmentSlot.MAINHAND, BASE_ATTACK_DAMAGE);
+        double effectiveSpeed = attributeValue(
+                modifiers, Attributes.ATTACK_SPEED, EquipmentSlot.MAINHAND, BASE_ATTACK_SPEED);
         double dps = effectiveDamage * effectiveSpeed;
 
         Map<SortCriteria, Double> stats = new EnumMap<>(SortCriteria.class);
@@ -103,30 +100,13 @@ public class AttributeQueryProvider implements ItemQueryProvider {
         if (armorItem.getEquipmentSlot() != slot) return null;
 
         ItemAttributeModifiers modifiers = stack.getAttributeModifiers();
-        EquipmentSlotGroup slotGroup = slot.isArmor()
-                ? EquipmentSlotGroup.bySlot(slot)
-                : EquipmentSlotGroup.ANY;
-
-        double armor = 0;
-        double toughness = 0;
-        double kbResist = 0;
-
-        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
-            if (!matchesSlotGroup(entry.slot(), slotGroup)) continue;
-
-            if (entry.attribute() == Attributes.ARMOR) {
-                armor += resolveModifierValue(entry.modifier());
-            } else if (entry.attribute() == Attributes.ARMOR_TOUGHNESS) {
-                toughness += resolveModifierValue(entry.modifier());
-            } else if (entry.attribute() == Attributes.KNOCKBACK_RESISTANCE) {
-                kbResist += resolveModifierValue(entry.modifier());
-            }
-        }
 
         Map<SortCriteria, Double> stats = new EnumMap<>(SortCriteria.class);
-        stats.put(SortCriteria.ARMOR, armor);
-        stats.put(SortCriteria.ARMOR_TOUGHNESS, toughness);
-        stats.put(SortCriteria.KNOCKBACK_RESISTANCE, kbResist);
+        stats.put(SortCriteria.ARMOR, attributeValue(modifiers, Attributes.ARMOR, slot, 0.0));
+        stats.put(SortCriteria.ARMOR_TOUGHNESS,
+                attributeValue(modifiers, Attributes.ARMOR_TOUGHNESS, slot, 0.0));
+        stats.put(SortCriteria.KNOCKBACK_RESISTANCE,
+                attributeValue(modifiers, Attributes.KNOCKBACK_RESISTANCE, slot, 0.0));
         stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
 
         return new CategorizedItem(stack, stats);
@@ -150,19 +130,12 @@ public class AttributeQueryProvider implements ItemQueryProvider {
 
         float miningSpeed = stack.getDestroySpeed(toolType.getRepresentativeBlockState());
 
-        // Also extract attack damage if present
-        double attackDamage = 0;
         ItemAttributeModifiers modifiers = stack.getAttributeModifiers();
-        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
-            if (!matchesSlotGroup(entry.slot(), EquipmentSlotGroup.MAINHAND)) continue;
-            if (entry.attribute() == Attributes.ATTACK_DAMAGE) {
-                attackDamage += resolveModifierValue(entry.modifier());
-            }
-        }
 
         Map<SortCriteria, Double> stats = new EnumMap<>(SortCriteria.class);
         stats.put(SortCriteria.MINING_SPEED, (double) miningSpeed);
-        stats.put(SortCriteria.ATTACK_DAMAGE, BASE_ATTACK_DAMAGE + attackDamage);
+        stats.put(SortCriteria.ATTACK_DAMAGE,
+                attributeValue(modifiers, Attributes.ATTACK_DAMAGE, EquipmentSlot.MAINHAND, BASE_ATTACK_DAMAGE));
         stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
 
         return new CategorizedItem(stack, stats);
@@ -184,15 +157,29 @@ public class AttributeQueryProvider implements ItemQueryProvider {
         return new CategorizedItem(stack, stats);
     }
 
-    private static boolean matchesSlotGroup(EquipmentSlotGroup group, EquipmentSlotGroup target) {
-        if (group == EquipmentSlotGroup.ANY || target == EquipmentSlotGroup.ANY) return true;
-        return group == target;
-    }
-
-    private static double resolveModifierValue(AttributeModifier modifier) {
-        // For ADD_VALUE operation (the standard for weapon/armor stats), just return the amount.
-        // MULTIPLY_BASE and MULTIPLY_TOTAL are uncommon for base item stats.
-        return modifier.amount();
+    private static double attributeValue(ItemAttributeModifiers modifiers, Holder<Attribute> attribute,
+                                         EquipmentSlot slot, double baseValue) {
+        double value = baseValue;
+        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
+            if (entry.slot().test(slot) && entry.attribute() == attribute
+                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE) {
+                value += entry.modifier().amount();
+            }
+        }
+        double valueAfterAdditions = value;
+        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
+            if (entry.slot().test(slot) && entry.attribute() == attribute
+                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE) {
+                value += valueAfterAdditions * entry.modifier().amount();
+            }
+        }
+        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
+            if (entry.slot().test(slot) && entry.attribute() == attribute
+                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) {
+                value *= 1.0 + entry.modifier().amount();
+            }
+        }
+        return attribute.value().sanitizeValue(value);
     }
 
     private enum ToolType {
