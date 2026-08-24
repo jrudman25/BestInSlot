@@ -21,8 +21,14 @@ public final class BestInSlotScreen extends GuiScreen {
     private static final int SORT_BAR_HEIGHT = 20;
     private static final int ROW_HEIGHT = 22;
     private static final int ICON_SIZE = 16;
-    private static final int CATEGORY_BUTTON_BASE = 100;
+    private static final int CATEGORY_NAV_WIDTH = 30;
+    private static final int PREVIOUS_CATEGORY_BUTTON = 100;
+    private static final int CURRENT_CATEGORY_BUTTON = 101;
+    private static final int NEXT_CATEGORY_BUTTON = 102;
     private static final int SORT_BUTTON_BASE = 200;
+    private static final SortCriteria[] ARMOR_SORTS = {
+            SortCriteria.ARMOR, SortCriteria.ARMOR_TOUGHNESS, SortCriteria.DURABILITY
+    };
 
     private final ItemQueryProvider queryProvider = new AttributeQueryProvider();
     private ItemCategory currentCategory = ItemCategory.MELEE_WEAPONS;
@@ -49,17 +55,16 @@ public final class BestInSlotScreen extends GuiScreen {
 
     private void rebuildButtons() {
         buttonList.clear();
-        ItemCategory[] categories = ItemCategory.values();
-        int tabWidth = contentWidth / categories.length;
-        for (int index = 0; index < categories.length; index++) {
-            ItemCategory category = categories[index];
-            int x = contentLeft + index * tabWidth;
-            int buttonWidth = index == categories.length - 1 ? contentWidth - index * tabWidth : tabWidth;
-            buttonList.add(new GuiButton(CATEGORY_BUTTON_BASE + index, x, contentTop, buttonWidth, TAB_HEIGHT,
-                    category.getDisplayName()));
-        }
+        buttonList.add(new GuiButton(PREVIOUS_CATEGORY_BUTTON, contentLeft, contentTop,
+                CATEGORY_NAV_WIDTH, TAB_HEIGHT, "<"));
+        GuiButton categoryButton = new GuiButton(CURRENT_CATEGORY_BUTTON, contentLeft + CATEGORY_NAV_WIDTH, contentTop,
+                contentWidth - CATEGORY_NAV_WIDTH * 2, TAB_HEIGHT, currentCategory.getDisplayName());
+        categoryButton.enabled = false;
+        buttonList.add(categoryButton);
+        buttonList.add(new GuiButton(NEXT_CATEGORY_BUTTON, contentLeft + contentWidth - CATEGORY_NAV_WIDTH, contentTop,
+                CATEGORY_NAV_WIDTH, TAB_HEIGHT, ">"));
 
-        SortCriteria[] sorts = currentCategory.getApplicableSorts();
+        SortCriteria[] sorts = getApplicableSorts();
         int sortWidth = contentWidth / sorts.length;
         for (int index = 0; index < sorts.length; index++) {
             SortCriteria sort = sorts[index];
@@ -70,26 +75,18 @@ public final class BestInSlotScreen extends GuiScreen {
             int x = contentLeft + index * sortWidth;
             int buttonWidth = index == sorts.length - 1 ? contentWidth - index * sortWidth : sortWidth;
             buttonList.add(new GuiButton(SORT_BUTTON_BASE + index, x, contentTop + TAB_HEIGHT,
-                    buttonWidth, SORT_BAR_HEIGHT, label));
+                    buttonWidth, SORT_BAR_HEIGHT, fitButtonLabel(label, buttonWidth)));
         }
     }
 
     @Override
     protected void actionPerformed(GuiButton button) throws IOException {
-        if (button.id >= CATEGORY_BUTTON_BASE && button.id < CATEGORY_BUTTON_BASE + ItemCategory.values().length) {
-            ItemCategory selected = ItemCategory.values()[button.id - CATEGORY_BUTTON_BASE];
-            if (selected != currentCategory) {
-                currentCategory = selected;
-                currentSort = selected.getDefaultSort();
-                ascending = false;
-                scrollOffset = 0;
-                rebuildButtons();
-                refreshItems();
-            }
+        if (button.id == PREVIOUS_CATEGORY_BUTTON || button.id == NEXT_CATEGORY_BUTTON) {
+            cycleCategory(button.id == PREVIOUS_CATEGORY_BUTTON ? -1 : 1);
             return;
         }
 
-        SortCriteria[] sorts = currentCategory.getApplicableSorts();
+        SortCriteria[] sorts = getApplicableSorts();
         if (button.id >= SORT_BUTTON_BASE && button.id < SORT_BUTTON_BASE + sorts.length) {
             SortCriteria selected = sorts[button.id - SORT_BUTTON_BASE];
             if (selected == currentSort) {
@@ -102,6 +99,37 @@ public final class BestInSlotScreen extends GuiScreen {
             rebuildButtons();
             refreshItems();
         }
+    }
+
+    private void cycleCategory(int direction) {
+        ItemCategory[] categories = ItemCategory.values();
+        int index = (currentCategory.ordinal() + direction + categories.length) % categories.length;
+        currentCategory = categories[index];
+        currentSort = currentCategory.getDefaultSort();
+        ascending = false;
+        scrollOffset = 0;
+        rebuildButtons();
+        refreshItems();
+    }
+
+    private SortCriteria[] getApplicableSorts() {
+        switch (currentCategory) {
+            case HELMET:
+            case CHESTPLATE:
+            case LEGGINGS:
+            case BOOTS:
+                return ARMOR_SORTS;
+            default:
+                return currentCategory.getApplicableSorts();
+        }
+    }
+
+    private String fitButtonLabel(String label, int buttonWidth) {
+        int maxWidth = Math.max(0, buttonWidth - 8);
+        if (fontRenderer.getStringWidth(label) <= maxWidth) {
+            return label;
+        }
+        return fontRenderer.trimStringToWidth(label, maxWidth);
     }
 
     private void refreshItems() {
@@ -118,7 +146,7 @@ public final class BestInSlotScreen extends GuiScreen {
 
         int maxScroll = Math.max(0, items.size() - visibleRows);
         scrollOffset = Math.min(scrollOffset, maxScroll);
-        SortCriteria[] sorts = currentCategory.getApplicableSorts();
+        SortCriteria[] sorts = getApplicableSorts();
         ItemStack hoveredStack = ItemStack.EMPTY;
 
         for (int row = 0; row < visibleRows && row + scrollOffset < items.size(); row++) {

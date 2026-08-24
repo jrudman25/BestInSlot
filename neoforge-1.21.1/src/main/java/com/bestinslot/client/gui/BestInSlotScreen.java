@@ -17,6 +17,7 @@ public class BestInSlotScreen extends Screen {
     private static final int SORT_BAR_HEIGHT = 20;
     private static final int ROW_HEIGHT = 22;
     private static final int ICON_SIZE = 16;
+    private static final int CATEGORY_NAV_WIDTH = 30;
 
     private final ItemQueryProvider queryProvider = new AttributeQueryProvider();
 
@@ -56,17 +57,22 @@ public class BestInSlotScreen extends Screen {
         clearWidgets();
 
         // Category tabs
-        ItemCategory[] categories = ItemCategory.values();
-        int tabWidth = contentWidth / categories.length;
-        for (int i = 0; i < categories.length; i++) {
-            ItemCategory cat = categories[i];
-            int x = contentLeft + i * tabWidth;
-            int w = (i == categories.length - 1) ? (contentWidth - i * tabWidth) : tabWidth;
-            addRenderableWidget(Button.builder(
-                    Component.literal(cat.getDisplayName()),
-                    btn -> selectCategory(cat)
-            ).bounds(x, contentTop, w, TAB_HEIGHT).build());
-        }
+        addRenderableWidget(Button.builder(
+                Component.literal("<"),
+                btn -> cycleCategory(-1)
+        ).bounds(contentLeft, contentTop, CATEGORY_NAV_WIDTH, TAB_HEIGHT).build());
+        Button categoryButton = Button.builder(
+                Component.literal(currentCategory.getDisplayName()),
+                btn -> { }
+        ).bounds(contentLeft + CATEGORY_NAV_WIDTH, contentTop,
+                contentWidth - CATEGORY_NAV_WIDTH * 2, TAB_HEIGHT).build();
+        categoryButton.active = false;
+        addRenderableWidget(categoryButton);
+        addRenderableWidget(Button.builder(
+                Component.literal(">"),
+                btn -> cycleCategory(1)
+        ).bounds(contentLeft + contentWidth - CATEGORY_NAV_WIDTH, contentTop,
+                CATEGORY_NAV_WIDTH, TAB_HEIGHT).build());
 
         // Sort buttons
         SortCriteria[] sorts = currentCategory.getApplicableSorts();
@@ -85,6 +91,12 @@ public class BestInSlotScreen extends Screen {
                     btn -> selectSort(sort)
             ).bounds(x, sortY, w, SORT_BAR_HEIGHT).build());
         }
+    }
+
+    private void cycleCategory(int direction) {
+        ItemCategory[] categories = ItemCategory.values();
+        int index = Math.floorMod(currentCategory.ordinal() + direction, categories.length);
+        selectCategory(categories[index]);
     }
 
     private void selectCategory(ItemCategory category) {
