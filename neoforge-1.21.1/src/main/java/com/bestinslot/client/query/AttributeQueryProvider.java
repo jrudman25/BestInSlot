@@ -96,10 +96,12 @@ public class AttributeQueryProvider implements ItemQueryProvider {
     @Nullable
     private CategorizedItem classifyArmor(ItemStack stack, EquipmentSlot slot) {
         Item item = stack.getItem();
-        if (!(item instanceof ArmorItem armorItem)) return null;
-        if (armorItem.getEquipmentSlot() != slot) return null;
-
         ItemAttributeModifiers modifiers = stack.getAttributeModifiers();
+        boolean concreteMatch = item instanceof ArmorItem armorItem && armorItem.getEquipmentSlot() == slot;
+        boolean attributeMatch = hasAttribute(modifiers, Attributes.ARMOR, slot)
+                || hasAttribute(modifiers, Attributes.ARMOR_TOUGHNESS, slot)
+                || hasAttribute(modifiers, Attributes.KNOCKBACK_RESISTANCE, slot);
+        if (!concreteMatch && !attributeMatch) return null;
 
         Map<SortCriteria, Double> stats = new EnumMap<>(SortCriteria.class);
         stats.put(SortCriteria.ARMOR, attributeValue(modifiers, Attributes.ARMOR, slot, 0.0));
@@ -122,7 +124,6 @@ public class AttributeQueryProvider implements ItemQueryProvider {
         };
 
         if (!matches) {
-            if (!(item instanceof DiggerItem)) return null;
             // Fallback: check if the item can mine the representative block faster than bare hand
             float speed = stack.getDestroySpeed(toolType.getRepresentativeBlockState());
             if (speed <= 1.0f) return null;
@@ -144,10 +145,14 @@ public class AttributeQueryProvider implements ItemQueryProvider {
     @Nullable
     private CategorizedItem classifyRanged(ItemStack stack) {
         Item item = stack.getItem();
+        UseAnim useAnimation = stack.getUseAnimation();
         boolean isRanged = item instanceof BowItem
                 || item instanceof CrossbowItem
                 || item instanceof TridentItem
-                || item instanceof ProjectileWeaponItem;
+                || item instanceof ProjectileWeaponItem
+                || useAnimation == UseAnim.BOW
+                || useAnimation == UseAnim.CROSSBOW
+                || useAnimation == UseAnim.SPEAR;
 
         if (!isRanged) return null;
 
@@ -155,6 +160,14 @@ public class AttributeQueryProvider implements ItemQueryProvider {
         stats.put(SortCriteria.DURABILITY, durabilityOf(stack));
 
         return new CategorizedItem(stack, stats);
+    }
+
+    private static boolean hasAttribute(ItemAttributeModifiers modifiers, Holder<Attribute> attribute,
+                                        EquipmentSlot slot) {
+        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
+            if (entry.slot().test(slot) && entry.attribute() == attribute) return true;
+        }
+        return false;
     }
 
     private static double attributeValue(ItemAttributeModifiers modifiers, Holder<Attribute> attribute,

@@ -5,13 +5,13 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.Item;
+import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemBow;
 import net.minecraft.item.ItemHoe;
 import net.minecraft.item.ItemPickaxe;
 import net.minecraft.item.ItemSpade;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemTool;
 import net.minecraft.init.Blocks;
 import net.minecraft.block.state.IBlockState;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
@@ -100,11 +100,15 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
     @Nullable
     private CategorizedItem classifyArmor(ItemStack stack, EntityEquipmentSlot slot) {
         Item item = stack.getItem();
-        if (!(item instanceof ItemArmor) || ((ItemArmor) item).armorType != slot) {
+        Multimap<String, AttributeModifier> modifiers = stack.getAttributeModifiers(slot);
+        boolean concreteMatch = item instanceof ItemArmor && ((ItemArmor) item).armorType == slot;
+        boolean attributeMatch = modifiers.containsKey(SharedMonsterAttributes.ARMOR.getName())
+                || modifiers.containsKey(SharedMonsterAttributes.ARMOR_TOUGHNESS.getName())
+                || modifiers.containsKey(SharedMonsterAttributes.KNOCKBACK_RESISTANCE.getName());
+        if (!concreteMatch && !attributeMatch) {
             return null;
         }
 
-        Multimap<String, AttributeModifier> modifiers = stack.getAttributeModifiers(slot);
         Map<SortCriteria, Double> stats = baseStats();
         stats.put(SortCriteria.ARMOR, attributeValue(modifiers, SharedMonsterAttributes.ARMOR, 0.0));
         stats.put(SortCriteria.ARMOR_TOUGHNESS,
@@ -120,7 +124,7 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
         Item item = stack.getItem();
         boolean concreteMatch = toolType.matches(item);
         float miningSpeed = stack.getDestroySpeed(toolType.getRepresentativeBlock());
-        if (!concreteMatch && (!(item instanceof ItemTool) || miningSpeed <= 1.0F)) {
+        if (!concreteMatch && miningSpeed <= 1.0F) {
             return null;
         }
 
@@ -135,7 +139,7 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
 
     @Nullable
     private CategorizedItem classifyRanged(ItemStack stack) {
-        if (!(stack.getItem() instanceof ItemBow)) {
+        if (!(stack.getItem() instanceof ItemBow) && stack.getItemUseAction() != EnumAction.BOW) {
             return null;
         }
         Map<SortCriteria, Double> stats = baseStats();

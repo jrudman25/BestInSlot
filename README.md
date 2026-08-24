@@ -22,12 +22,14 @@ The loader version used to compile a mod is not necessarily the only version tha
 
 A successful build checks compatibility with the development APIs, not runtime compatibility across loader releases. The repository does not currently record a smoke-tested loader matrix. Compatibility with a specific Forge build, or with a newer NeoForge 21.1.x build, is confirmed by launching the same release JAR on that loader and exercising the item browser. See the official [Forge 1.12.2 downloads](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.12.2.html) and [NeoForge versioning documentation](https://docs.neoforged.net/docs/1.21.1/gettingstarted/versioning/) for the available releases and version scheme.
 
-In-game, press **B** (configurable in Minecraft's Controls menu) to open the screen. Select a category, click a statistic to sort it, click the same statistic again to reverse the order, and hover an icon for its vanilla tooltip.
+In-game, press **B** (configurable in Minecraft's Controls menu) to open the screen. Use the left and right category buttons, click a statistic to sort it, click the same statistic again to reverse the order, and hover an icon for its vanilla tooltip.
 
 ### Version notes
 
-- 1.21.1 supports modern ranged items such as bows, crossbows, and tridents.
-- 1.12.2 lists bows and compatible modded `ItemBow` subclasses; vanilla crossbows and tridents do not exist in that Minecraft version.
+- 1.21.1 supports modern ranged items such as bows, crossbows, and tridents, including modded items that expose the matching use animation.
+- 1.12.2 lists bows and modded items that expose the bow use action; vanilla crossbows and tridents do not exist in that Minecraft version.
+- Both versions use attribute and mining-speed fallbacks for modded armor and tools that do not extend the vanilla item classes.
+- 1.12.2 does not offer knockback resistance as an armor sort because vanilla armor in that version does not provide the attribute.
 
 ## Build from source
 
@@ -41,7 +43,7 @@ forge-1.12.2/       Forge 1.12.2-specific source, resources, and Gradle build
 
 ### NeoForge 1.21.1
 
-Requires Java 21.
+Requires Java 21. On Windows, the wrapper prefers `JAVA21_HOME` and falls back to `JAVA_HOME` or the Java installation on `PATH`.
 
 ```powershell
 .\gradlew.bat build
@@ -51,7 +53,7 @@ Output: `build/libs/bestinslot-neoforge-1.21.1-<version>.jar`
 
 ### Forge 1.12.2
 
-Requires Java 8. From a PowerShell session where `JAVA_HOME` points to a JDK 8 installation:
+Requires Java 8. On Windows, the legacy wrapper prefers `JAVA8_HOME` and falls back to `JAVA_HOME` or the Java installation on `PATH`. Setting `JAVA21_HOME` and `JAVA8_HOME` once lets both builds run without manually switching Java versions.
 
 ```powershell
 cd forge-1.12.2

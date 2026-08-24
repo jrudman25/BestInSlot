@@ -4,7 +4,7 @@ This is the legacy Minecraft 1.12.2 Forge implementation. It is built against Fo
 
 It is a separate Gradle build because Minecraft 1.12.2 requires Java 8. The build generates the Java version constant from `mod_version` in `gradle.properties`.
 
-Build it with a Java 8 `JAVA_HOME`:
+Build it with Java 8. On Windows, `gradlew.bat` prefers `JAVA8_HOME` and falls back to `JAVA_HOME` or the Java installation on `PATH`:
 
 ```powershell
 cd forge-1.12.2
