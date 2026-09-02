@@ -2,6 +2,8 @@
 
 Best In Slot is a client-side item comparison mod for Minecraft **1.12.2 Forge** and **1.21.1 NeoForge**. Press **B** to browse registered melee weapons, armor, tools, and ranged weapons, then sort them by the relevant stats.
 
+<img width="700" alt="BestInSlot mod screenshot" src="https://github.com/user-attachments/assets/72feeb3f-a688-47e3-8f0f-2ca595d9a7c6" />
+
 ## Download and install
 
 Download **one** JAR for the Minecraft installation you use. Do not install both files together.
