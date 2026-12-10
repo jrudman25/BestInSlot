@@ -5,6 +5,7 @@ repo/
 
 # Runtime
 runs/
+run/
 
 # IDE
 .idea/
