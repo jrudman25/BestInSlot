@@ -21,8 +21,18 @@
 - Versions are set by `mod_version` in each build's `gradle.properties`; the Forge 1.12.2 build generates its Java version constant from that property
 - Changing `gradle.properties` invalidates the configuration cache and can make the next root build take several minutes; Java-only changes are usually much faster
 
+## CI and Release Automation
+- `.github/workflows/build.yml` builds NeoForge, Fabric, and Forge artifacts on every branch/tag push, pull request, and manual workflow run. It uses Java 21, 25, and 8 respectively.
+- The Fabric artifact upload excludes `*-sources.jar`; the release job recursively collects the three runtime JARs and fails unless exactly three are present.
+- The release job runs only for pushed tags matching `refs/tags/v*`. It verifies that the tag version after stripping `v` equals `mod_version` in all three `gradle.properties` files.
+- Releases use the preinstalled GitHub CLI with job-scoped `contents: write` permission. The release checkout uses `fetch-depth: 0`; notes are written to `release-notes.md` from non-merge commit subjects since the nearest prior tag reachable from `HEAD^`, falling back to full history when no prior tag exists, plus a full-changelog link.
+- Missing releases are created with `--notes-file` and `--verify-tag`; existing releases have assets re-uploaded with `--clobber`, notes refreshed from the same file, and drafts published so reruns can recover from partial release creation.
+- Intended release flow: update all three `mod_version` values together, push the target commit, then run `git tag vX.Y.Z` and `git push origin vX.Y.Z`.
+
 ## Source Map
 ```
+.github/workflows/build.yml                 — Builds all distributions and creates tag-triggered GitHub releases
+
 common/src/main/java/com/bestinslot/client/query/
 ├── ItemCategory.java                        — Shared Java-8-compatible category enum
 └── SortCriteria.java                        — Shared Java-8-compatible sort enum

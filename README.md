@@ -79,6 +79,17 @@ cd forge-1.12.2
 
 Output: `forge-1.12.2/build/libs/bestinslot-forge-1.12.2-<version>.jar`
 
+## Release process
+
+GitHub Actions builds all three JARs on pushes, pull requests, and manual workflow runs. To publish a release, first make sure `mod_version` is the same in all three `gradle.properties` files and that the intended changes are pushed. Then create and push a matching tag:
+
+```powershell
+git tag vX.Y.Z
+git push origin vX.Y.Z
+```
+
+The tagged commit must contain this workflow for release automation to run. For a tag such as `v0.3.0`, the workflow verifies that every `mod_version` is `0.3.0`, builds the NeoForge, Fabric, and Forge JARs, and creates or updates the corresponding GitHub release with those three files attached. Release notes list commit subjects since the previous tag, link to the full changelog, and are refreshed when an existing release is updated.
+
 ## License
 
 [MIT](LICENSE)

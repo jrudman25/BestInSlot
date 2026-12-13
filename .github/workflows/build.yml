@@ -1,4 +1,4 @@
-name: Build download artifacts
+name: Build and release artifacts
 
 on:
   push:
@@ -26,6 +26,25 @@ jobs:
           path: build/libs/bestinslot-neoforge-1.21.1-*.jar
           if-no-files-found: error
 
+  fabric-26_3:
+    name: Fabric 26.3
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - run: chmod +x fabric-26.3/gradlew && cd fabric-26.3 && ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v5
+        with:
+          name: bestinslot-fabric-26.3
+          path: |
+            fabric-26.3/build/libs/bestinslot-fabric-26.3-*.jar
+            !fabric-26.3/build/libs/bestinslot-fabric-26.3-*-sources.jar
+          if-no-files-found: error
+
   forge-1_12_2:
     name: Forge 1.12.2
     runs-on: ubuntu-latest
@@ -42,3 +61,78 @@ jobs:
           name: bestinslot-forge-1.12.2
           path: forge-1.12.2/build/libs/bestinslot-forge-1.12.2-*.jar
           if-no-files-found: error
+
+  release:
+    name: Create GitHub release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - neoforge-1_21_1
+      - fabric-26_3
+      - forge-1_12_2
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Verify release version
+        run: |
+          expected="${GITHUB_REF_NAME#v}"
+          for properties in gradle.properties fabric-26.3/gradle.properties forge-1.12.2/gradle.properties; do
+            actual="$(sed -n 's/^mod_version=//p' "$properties" | tr -d '\r')"
+            if [ "$actual" != "$expected" ]; then
+              echo "$properties has mod_version=$actual, expected $expected for tag $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+      - name: Generate release notes
+        run: |
+          current_tag="${GITHUB_REF_NAME}"
+          previous_tag="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
+
+          {
+            echo "## Changes"
+            echo
+            if [ -n "$previous_tag" ]; then
+              git log --no-merges --pretty=format:'- %s' "${previous_tag}..HEAD"
+            else
+              git log --no-merges --pretty=format:'- %s' HEAD
+            fi
+            echo
+            echo
+            if [ -n "$previous_tag" ]; then
+              echo "**Full Changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${previous_tag}...${current_tag}"
+            else
+              echo "**Full Changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commits/${current_tag}"
+            fi
+          } > release-notes.md
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: bestinslot-*
+          path: release-artifacts
+          merge-multiple: true
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mapfile -t jars < <(find release-artifacts -type f -name 'bestinslot-*.jar' | sort)
+          if [ "${#jars[@]}" -ne 3 ]; then
+            echo "Expected 3 release JARs, found ${#jars[@]}"
+            find release-artifacts -maxdepth 2 -type f -print
+            exit 1
+          fi
+
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${jars[@]}" --clobber --repo "${GITHUB_REPOSITORY}"
+            gh release edit "${GITHUB_REF_NAME}" \
+              --draft=false \
+              --notes-file release-notes.md \
+              --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "${GITHUB_REF_NAME}" "${jars[@]}" \
+              --title "Best In Slot ${GITHUB_REF_NAME}" \
+              --notes-file release-notes.md \
+              --verify-tag \
+              --repo "${GITHUB_REPOSITORY}"
+          fi
