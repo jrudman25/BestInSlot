@@ -19,13 +19,16 @@
 - On Windows, the Fabric wrapper prefers `JAVA25_HOME`, the root wrapper prefers `JAVA21_HOME`, and the legacy wrapper prefers `JAVA8_HOME`; all fall back to `JAVA_HOME` or `PATH`
 - Fabric Loom 1.19.6 itself requires a Java 25 or newer Gradle runtime, so a Java 25 toolchain alone is not sufficient when Gradle is started with Java 21
 - Versions are set by `mod_version` in each build's `gradle.properties`; the Forge 1.12.2 build generates its Java version constant from that property
-- Changing `gradle.properties` invalidates config cache (~9min rebuild in the root build); Java-only changes rebuild in ~5-15s
+- Changing `gradle.properties` invalidates the configuration cache and can make the next root build take several minutes; Java-only changes are usually much faster
 
 ## Source Map
 ```
 common/src/main/java/com/bestinslot/client/query/
 ├── ItemCategory.java                        — Shared Java-8-compatible category enum
 └── SortCriteria.java                        — Shared Java-8-compatible sort enum
+
+common/src/main/resources/assets/bestinslot/
+└── icon.png                                 — Shared 512×512 pixel-art mod icon
 
 fabric-26.3/src/main/java/com/bestinslot/
 ├── BestInSlotClient.java                    — Fabric ClientModInitializer entrypoint
@@ -39,7 +42,7 @@ fabric-26.3/src/main/java/com/bestinslot/
         └── CategorizedItem.java             — Record: (ItemStack stack, Map<SortCriteria, Double> stats)
 
 fabric-26.3/src/main/resources/
-├── fabric.mod.json                          — Fabric metadata, client environment, dependencies
+├── fabric.mod.json                          — Fabric metadata, client environment, dependencies, icon reference
 └── assets/bestinslot/lang/en_us.json        — Translation keys: screen.bestinslot.title, key.bestinslot.open, key.category.bestinslot.bestinslot
 
 neoforge-1.21.1/src/main/java/com/bestinslot/
@@ -54,7 +57,7 @@ neoforge-1.21.1/src/main/java/com/bestinslot/
         └── CategorizedItem.java             — Record: (ItemStack stack, Map<SortCriteria, Double> stats)
 
 neoforge-1.21.1/src/main/resources/
-├── META-INF/neoforge.mods.toml             — Mod metadata, dependencies (CLIENT side only)
+├── META-INF/neoforge.mods.toml             — Mod metadata, dependencies (CLIENT side only), logoFile/logoBlur
 └── assets/bestinslot/lang/en_us.json        — Translation keys: screen.bestinslot.title, key.bestinslot.open, key.categories.bestinslot
 
 forge-1.12.2/src/main/java/com/bestinslot/
@@ -63,7 +66,7 @@ forge-1.12.2/src/main/java/com/bestinslot/
 └── client/                                  — Java-8 `GuiScreen`, keybind, and legacy attribute implementation
 
 forge-1.12.2/src/main/resources/
-├── mcmod.info                               — Legacy Forge metadata
+├── mcmod.info                               — Legacy Forge metadata and logoFile reference
 └── assets/bestinslot/lang/en_us.lang        — Legacy translation keys
 ```
 
@@ -72,24 +75,29 @@ forge-1.12.2/src/main/resources/
 ### Data Flow
 1. User presses keybind → loader-specific client tick handler → opens `BestInSlotScreen`
 2. Screen calls `ItemQueryProvider.query(category, sort, ascending)`
-3. `AttributeQueryProvider` iterates `BuiltInRegistries.ITEM`, creates a default `ItemStack` per item, and reads attributes/components
+3. `AttributeQueryProvider` iterates `BuiltInRegistries.ITEM` in the modern implementations or `ForgeRegistries.ITEMS` in 1.12.2, creates a default `ItemStack` per item, and reads attributes/components
 4. Items are classified by category, stats extracted into `CategorizedItem` records, sorted, and returned
 5. Screen renders a previous/current/next category selector, sort buttons, scrollable item list with icons/names/stats, and vanilla tooltips on hover
+
+### Shared Mod Icon
+- `common/src/main/resources` is added as a resource source in all three builds so the same icon is packaged into every JAR.
+- Fabric references `assets/bestinslot/icon.png` with `icon`; NeoForge uses `logoFile` plus `logoBlur=false`; Forge 1.12.2 uses `logoFile`.
+- The icon is a 512×512 power-of-two PNG using nearest-neighbor-scaled pixel art; the larger canvas also makes it suitable for external mod-listing pages.
 
 ### Classification Logic
 | Category | Detection | Stats Extracted |
 |---|---|---|
-| MELEE_WEAPONS | Has ATTACK_DAMAGE attribute modifier in MAINHAND slot | DPS=(baseDmg+1)*speed, ATTACK_DAMAGE, ATTACK_SPEED, DURABILITY |
-| HELMET/CHESTPLATE/LEGGINGS/BOOTS | 26.3: EQUIPPABLE component slot; 1.21.1: vanilla armor class; both also use armor attribute fallback | ARMOR, ARMOR_TOUGHNESS, DURABILITY; modern versions also offer KNOCKBACK_RESISTANCE |
-| PICKAXE/SHOVEL/HOE | 26.3: `getDestroySpeed` on representative block because specialized tool classes were removed; 1.21.1: vanilla tool subclass plus same fallback | MINING_SPEED, ATTACK_DAMAGE, DURABILITY |
-| RANGED_WEAPONS | Vanilla ranged class or bow/crossbow/trident use animation | DURABILITY |
+| MELEE_WEAPONS | Has ATTACK_DAMAGE attribute modifier in MAINHAND slot | DPS=effective damage × effective speed, ATTACK_DAMAGE, ATTACK_SPEED, DURABILITY |
+| HELMET/CHESTPLATE/LEGGINGS/BOOTS | 26.3: EQUIPPABLE component slot; 1.21.1/1.12.2: vanilla armor class; all versions also use armor attribute fallback | ARMOR, ARMOR_TOUGHNESS, DURABILITY; modern GUIs also offer KNOCKBACK_RESISTANCE |
+| PICKAXE/SHOVEL/HOE | 26.3: `getDestroySpeed` on representative block because specialized tool classes were removed; 1.21.1/1.12.2: vanilla tool subclass plus the same fallback | MINING_SPEED, ATTACK_DAMAGE, DURABILITY |
+| RANGED_WEAPONS | 26.3/1.21.1: vanilla ranged class or bow/crossbow/trident use animation; 1.12.2: `ItemBow` or bow use action | DURABILITY |
 
 Representative blocks are stone for pickaxes, dirt for shovels, and hay bales for hoes. These belong to distinct vanilla `mineable` tags.
 
 ### Key Constants
 - `BASE_ATTACK_DAMAGE = 1.0` (player base)
 - `BASE_ATTACK_SPEED = 4.0` (player base)
-- Items with `getMaxDamage() == 0` (energy/mana-based) → durability stored as `Double.MAX_VALUE`, displayed as `∞`
+- Items with `getMaxDamage() == 0` are treated as non-damageable → durability stored as `Double.MAX_VALUE`, displayed as `∞`
 
 ### Fabric 26.3 Notes
 - Minecraft 26.1 and newer ship unobfuscated; there is no Yarn mappings dependency. Fabric projects use plugin id `net.fabricmc.fabric-loom` rather than the remapping plugin used for older versions.
