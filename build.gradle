@@ -13,6 +13,7 @@ group = mod_group_id
 
 sourceSets.main.resources {
     srcDirs('neoforge-1.21.1/src/main/resources', 'neoforge-1.21.1/src/generated/resources')
+    srcDir('common/src/main/resources')
     exclude("**/*.bbmodel")
     exclude("**/.cache")
 }

@@ -41,7 +41,7 @@ In-game, press **B** (configurable in Minecraft's Controls menu) to open the scr
 The repository contains independent builds because the Minecraft versions require incompatible loaders, Gradle versions, and Java versions.
 
 ```text
-common/             Java-8-compatible category and sorting definitions
+common/             Java-8-compatible category/sorting definitions and the shared mod icon
 fabric-26.3/        Fabric 26.3-specific source, resources, and Gradle build
 neoforge-1.21.1/    NeoForge 1.21.1-specific source and resources
 forge-1.12.2/       Forge 1.12.2-specific source, resources, and Gradle build

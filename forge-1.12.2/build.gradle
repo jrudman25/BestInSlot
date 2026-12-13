@@ -73,6 +73,7 @@ sourceSets {
         }
         resources {
             srcDirs 'src/main/resources'
+            srcDir '../common/src/main/resources'
         }
     }
 }

@@ -3,6 +3,7 @@
     "id": "${mod_id}",
     "version": "${version}",
     "name": "${mod_name}",
+    "icon": "assets/bestinslot/icon.png",
     "description": "Browse and compare melee weapons, armor, tools, and ranged weapons sorted by their stats.",
     "license": "${mod_license}",
     "environment": "client",
