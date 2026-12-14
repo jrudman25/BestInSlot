@@ -6,6 +6,10 @@
     "icon": "assets/bestinslot/icon.png",
     "description": "Browse and compare melee weapons, armor, tools, and ranged weapons sorted by their stats.",
     "license": "${mod_license}",
+    "authors": ["jrudman25"],
+    "contact": {
+        "sources": "https://github.com/jrudman25/BestInSlot"
+    },
     "environment": "client",
     "entrypoints": {
         "client": [
