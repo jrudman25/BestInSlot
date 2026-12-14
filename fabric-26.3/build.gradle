@@ -20,12 +20,22 @@ sourceSets {
             srcDir '../common/src/main/resources'
         }
     }
+    test {
+        java {
+            srcDirs '../common/src/test/java', 'src/test/java'
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    testImplementation 'junit:junit:4.13.2'
 }
 
 processResources {

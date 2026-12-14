@@ -62,8 +62,13 @@ minecraft {
     }
 }
 
+repositories {
+    mavenCentral()
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
+    testCompile 'junit:junit:4.13.2'
 }
 
 sourceSets {
@@ -74,6 +79,11 @@ sourceSets {
         resources {
             srcDirs 'src/main/resources'
             srcDir '../common/src/main/resources'
+        }
+    }
+    test {
+        java {
+            srcDirs '../common/src/test/java', 'src/test/java'
         }
     }
 }

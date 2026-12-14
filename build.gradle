@@ -22,7 +22,12 @@ sourceSets.main.java {
     srcDirs('common/src/main/java', 'neoforge-1.21.1/src/main/java')
 }
 
+sourceSets.test.java {
+    srcDirs('common/src/test/java', 'neoforge-1.21.1/src/test/java')
+}
+
 repositories {
+    mavenCentral()
 }
 
 base {
@@ -48,6 +53,10 @@ runs {
         systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
     }
 
+    junit {
+        unitTestSource project.sourceSets.test
+    }
+
     data {
         arguments.addAll '--mod', project.mod_id, '--all', '--output', file('neoforge-1.21.1/src/generated/resources/').getAbsolutePath(), '--existing', file('neoforge-1.21.1/src/main/resources/').getAbsolutePath()
     }
@@ -59,6 +68,8 @@ configurations {
 
 dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
+    testImplementation 'junit:junit:4.13.2'
+    testRuntimeOnly 'org.junit.vintage:junit-vintage-engine:5.10.2'
 }
 
 tasks.withType(ProcessResources).configureEach {
