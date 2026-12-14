@@ -14,6 +14,7 @@
 - `cd fabric-26.3; .\gradlew.bat build` — builds the 26.3 Fabric JAR at `fabric-26.3/build/libs/bestinslot-fabric-26.3-{version}.jar` (requires Java 25)
 - `.\gradlew.bat build` — builds the 1.21.1 NeoForge JAR at `build/libs/bestinslot-neoforge-1.21.1-{version}.jar`
 - `cd forge-1.12.2; .\gradlew.bat build` — builds the 1.12.2 Forge JAR (requires Java 8)
+- `.\gradlew.bat test`, `cd fabric-26.3; .\gradlew.bat test`, and `cd forge-1.12.2; .\gradlew.bat test` run the NeoForge, Fabric, and Forge JUnit suites; `build` also runs these tests
 - `.\gradlew.bat runClient` — launches the 1.21.1 NeoForge development client
 - `cd fabric-26.3; .\gradlew.bat runClient` — launches the 26.3 Fabric development client
 - On Windows, the Fabric wrapper prefers `JAVA25_HOME`, the root wrapper prefers `JAVA21_HOME`, and the legacy wrapper prefers `JAVA8_HOME`; all fall back to `JAVA_HOME` or `PATH`
@@ -34,8 +35,13 @@
 .github/workflows/build.yml                 — Builds all distributions and creates tag-triggered GitHub releases
 
 common/src/main/java/com/bestinslot/client/query/
+├── AttributeCalculator.java                 — Shared Java-8-compatible operation-grouped attribute math
 ├── ItemCategory.java                        — Shared Java-8-compatible category enum
-└── SortCriteria.java                        — Shared Java-8-compatible sort enum
+├── SortCriteria.java                        — Shared Java-8-compatible sort enum
+└── StatFormatter.java                       — Shared durability/stat display formatting
+
+common/src/test/java/com/bestinslot/client/query/
+└── *Test.java                               — Shared pure-Java arithmetic, category, and formatting tests
 
 common/src/main/resources/assets/bestinslot/
 └── icon.png                                 — Shared 512×512 pixel-art mod icon
@@ -85,7 +91,7 @@ forge-1.12.2/src/main/resources/
 ### Data Flow
 1. User presses keybind → loader-specific client tick handler → opens `BestInSlotScreen`
 2. Screen calls `ItemQueryProvider.query(category, sort, ascending)`
-3. `AttributeQueryProvider` iterates `BuiltInRegistries.ITEM` in the modern implementations or `ForgeRegistries.ITEMS` in 1.12.2, creates a default `ItemStack` per item, and reads attributes/components
+3. `AttributeQueryProvider` iterates `BuiltInRegistries.ITEM` in the modern implementations or `ForgeRegistries.ITEMS` in 1.12.2; modern versions use each item's default `ItemStack`, while 1.12.2 enumerates and deduplicates creative subitem metadata/NBT variants
 4. Items are classified by category, stats extracted into `CategorizedItem` records, sorted, and returned
 5. Screen renders a previous/current/next category selector, sort buttons, scrollable item list with icons/names/stats, and vanilla tooltips on hover
 
@@ -99,10 +105,10 @@ forge-1.12.2/src/main/resources/
 |---|---|---|
 | MELEE_WEAPONS | Has ATTACK_DAMAGE attribute modifier in MAINHAND slot | DPS=effective damage × effective speed, ATTACK_DAMAGE, ATTACK_SPEED, DURABILITY |
 | HELMET/CHESTPLATE/LEGGINGS/BOOTS | 26.3: EQUIPPABLE component slot; 1.21.1/1.12.2: vanilla armor class; all versions also use armor attribute fallback | ARMOR, ARMOR_TOUGHNESS, DURABILITY; modern GUIs also offer KNOCKBACK_RESISTANCE |
-| PICKAXE/SHOVEL/HOE | 26.3: `getDestroySpeed` on representative block because specialized tool classes were removed; 1.21.1/1.12.2: vanilla tool subclass plus the same fallback | MINING_SPEED, ATTACK_DAMAGE, DURABILITY |
+| PICKAXE/AXE/SHOVEL/HOE | 26.3: `getDestroySpeed` on representative block because specialized tool classes were removed; 1.21.1/1.12.2: vanilla tool subclass plus the same fallback | MINING_SPEED, ATTACK_DAMAGE, DURABILITY |
 | RANGED_WEAPONS | 26.3/1.21.1: vanilla ranged class or bow/crossbow/trident use animation; 1.12.2: `ItemBow` or bow use action | DURABILITY |
 
-Representative blocks are stone for pickaxes, dirt for shovels, and hay bales for hoes. These belong to distinct vanilla `mineable` tags.
+Representative blocks are stone for pickaxes, oak logs for axes, dirt for shovels, and hay bales for hoes. In modern versions these belong to distinct vanilla `mineable` tags.
 
 ### Key Constants
 - `BASE_ATTACK_DAMAGE = 1.0` (player base)
@@ -117,7 +123,16 @@ Representative blocks are stone for pickaxes, dirt for shovels, and hay bales fo
 - Key categories are `KeyMapping.Category` objects. The mod registers `bestinslot:bestinslot`; the translation key is `key.category.bestinslot.bestinslot`.
 - Fabric API's key mapping package is `net.fabricmc.fabric.api.client.keymapping.v1` in this version.
 - Item attributes are read with `stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)`; armor uses `DataComponents.EQUIPPABLE`.
+- Do not use `ItemAttributeModifiers.compute` for displayed effective stats in 26.3; it applies component entries in list order rather than vanilla operation groups. Adapt entries into `AttributeCalculator` and then sanitize with the target attribute.
 - Vanilla spears are melee/kinetic weapons in 26.3, so `ItemUseAnimation.SPEAR` is intentionally not a ranged fallback. `TRIDENT` is the trident/ranged animation.
+
+### Testing
+- All three builds compile `common/src/test/java` plus loader-specific tests and use JUnit 4. Full builds run the tests.
+- NeoForge tests use NeoGradle's `junit` run support plus `neogradle.subsystems.conventions.runs.reuse-default-test-task=true` so the standard `test` task has the Minecraft runtime classpath.
+- Modern bare bootstraps do not load datapack block tags. NeoForge tests bind the representative `mineable` tags needed for tool-speed behavior before querying.
+- In Minecraft 26.3, ordinary plain unit tests cannot construct normal `ItemStack` instances without reproducing datapack/server-resource initialization because registry entry components are bound during that reload. Fabric unit tests should use component-free seams such as direct `ItemAttributeModifiers`; use a game test or runtime smoke test for stack-dependent behavior.
+- Forge 1.12.2 registry tests use `net.minecraft.init.Bootstrap.register()`; modern registry tests use `net.minecraft.server.Bootstrap.bootStrap()`. Fabric 26.3 also needs `SharedConstants.tryDetectVersion()` before bootstrap.
+- Test or client logging can create `logs/` directories in build roots; they are generated runtime output and ignored by git.
 
 ### Extensibility
 `ItemQueryProvider` is an interface designed for future alternative backends. Planned: `AiQueryProvider` for natural-language item queries via external LLM API. The interface accepts category+sort, returns `List<CategorizedItem>` — no GUI coupling.

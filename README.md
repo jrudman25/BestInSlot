@@ -32,16 +32,16 @@ In-game, press **B** (configurable in Minecraft's Controls menu) to open the scr
 
 - 26.3 uses the unobfuscated Minecraft codebase and item components. Armor is detected through equippable components or armor attributes, tools through representative mining speed, and ranged weapons through ranged item classes or use animations.
 - 1.21.1 supports modern ranged items such as bows, crossbows, and tridents, including modded items that expose the matching use animation.
-- 1.12.2 lists bows and modded items that expose the bow use action; vanilla crossbows and tridents do not exist in that Minecraft version.
-- All versions use attribute or behavior fallbacks for modded armor, weapons, and tools that do not extend the vanilla item classes available in their Minecraft version.
+- 1.12.2 lists bows and modded items that expose the bow use action; vanilla crossbows and tridents do not exist in that Minecraft version. It also enumerates distinct metadata and NBT-sensitive item variants instead of only each registry item's default metadata.
+- All versions use attribute or behavior fallbacks for modded armor, weapons, and tools that do not extend the vanilla item classes available in their Minecraft version. Effective attribute values use vanilla operation grouping when additive and multiplicative modifiers are mixed.
 - 1.12.2 does not offer knockback resistance as an armor sort because vanilla armor in that version does not provide the attribute.
 
 ## Build from source
 
-The repository contains independent builds because the Minecraft versions require incompatible loaders, Gradle versions, and Java versions.
+The repository contains independent builds because the Minecraft versions require incompatible loaders, Gradle versions, and Java versions. Each `build` task also runs that distribution's JUnit regression tests.
 
 ```text
-common/             Java-8-compatible category/sorting definitions and the shared mod icon
+common/             Java-8-compatible category/sorting definitions, shared stat math, tests, and the shared mod icon
 fabric-26.3/        Fabric 26.3-specific source, resources, and Gradle build
 neoforge-1.21.1/    NeoForge 1.21.1-specific source and resources
 forge-1.12.2/       Forge 1.12.2-specific source, resources, and Gradle build
