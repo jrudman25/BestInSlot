@@ -7,6 +7,7 @@ public enum ItemCategory {
     LEGGINGS("Leggings"),
     BOOTS("Boots"),
     PICKAXE("Pickaxes"),
+    AXE("Axes"),
     SHOVEL("Shovels"),
     HOE("Hoes"),
     RANGED_WEAPONS("Ranged Weapons");
@@ -35,6 +36,7 @@ public enum ItemCategory {
                     SortCriteria.ARMOR, SortCriteria.ARMOR_TOUGHNESS, SortCriteria.KNOCKBACK_RESISTANCE, SortCriteria.DURABILITY
             };
             case PICKAXE:
+            case AXE:
             case SHOVEL:
             case HOE:
                 return new SortCriteria[]{

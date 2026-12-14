@@ -48,7 +48,7 @@ public class AttributeQueryProvider implements ItemQueryProvider {
     }
 
     @Nullable
-    private CategorizedItem classify(ItemStack stack, ItemCategory category) {
+    CategorizedItem classify(ItemStack stack, ItemCategory category) {
         return switch (category) {
             case MELEE_WEAPONS -> classifyMelee(stack);
             case HELMET -> classifyArmor(stack, EquipmentSlot.HEAD);
@@ -56,6 +56,7 @@ public class AttributeQueryProvider implements ItemQueryProvider {
             case LEGGINGS -> classifyArmor(stack, EquipmentSlot.LEGS);
             case BOOTS -> classifyArmor(stack, EquipmentSlot.FEET);
             case PICKAXE -> classifyTool(stack, ToolType.PICKAXE);
+            case AXE -> classifyTool(stack, ToolType.AXE);
             case SHOVEL -> classifyTool(stack, ToolType.SHOVEL);
             case HOE -> classifyTool(stack, ToolType.HOE);
             case RANGED_WEAPONS -> classifyRanged(stack);
@@ -119,6 +120,7 @@ public class AttributeQueryProvider implements ItemQueryProvider {
         Item item = stack.getItem();
         boolean matches = switch (toolType) {
             case PICKAXE -> item instanceof PickaxeItem;
+            case AXE -> item instanceof AxeItem;
             case SHOVEL -> item instanceof ShovelItem;
             case HOE -> item instanceof HoeItem;
         };
@@ -172,37 +174,34 @@ public class AttributeQueryProvider implements ItemQueryProvider {
 
     private static double attributeValue(ItemAttributeModifiers modifiers, Holder<Attribute> attribute,
                                          EquipmentSlot slot, double baseValue) {
-        double value = baseValue;
+        List<AttributeCalculator.Modifier> relevantModifiers = new ArrayList<>();
         for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
-            if (entry.slot().test(slot) && entry.attribute() == attribute
-                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE) {
-                value += entry.modifier().amount();
+            if (entry.slot().test(slot) && entry.attribute() == attribute) {
+                relevantModifiers.add(new AttributeCalculator.Modifier(
+                        operationOf(entry.modifier().operation()), entry.modifier().amount()));
             }
         }
-        double valueAfterAdditions = value;
-        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
-            if (entry.slot().test(slot) && entry.attribute() == attribute
-                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE) {
-                value += valueAfterAdditions * entry.modifier().amount();
-            }
-        }
-        for (ItemAttributeModifiers.Entry entry : modifiers.modifiers()) {
-            if (entry.slot().test(slot) && entry.attribute() == attribute
-                    && entry.modifier().operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) {
-                value *= 1.0 + entry.modifier().amount();
-            }
-        }
-        return attribute.value().sanitizeValue(value);
+        return attribute.value().sanitizeValue(AttributeCalculator.calculate(baseValue, relevantModifiers));
+    }
+
+    private static AttributeCalculator.Operation operationOf(AttributeModifier.Operation operation) {
+        return switch (operation) {
+            case ADD_VALUE -> AttributeCalculator.Operation.ADD_VALUE;
+            case ADD_MULTIPLIED_BASE -> AttributeCalculator.Operation.ADD_MULTIPLIED_BASE;
+            case ADD_MULTIPLIED_TOTAL -> AttributeCalculator.Operation.ADD_MULTIPLIED_TOTAL;
+        };
     }
 
     private enum ToolType {
         PICKAXE,
+        AXE,
         SHOVEL,
         HOE;
 
         public net.minecraft.world.level.block.state.BlockState getRepresentativeBlockState() {
             return switch (this) {
                 case PICKAXE -> Blocks.STONE.defaultBlockState();
+                case AXE -> Blocks.OAK_LOG.defaultBlockState();
                 case SHOVEL -> Blocks.DIRT.defaultBlockState();
                 case HOE -> Blocks.HAY_BLOCK.defaultBlockState();
             };

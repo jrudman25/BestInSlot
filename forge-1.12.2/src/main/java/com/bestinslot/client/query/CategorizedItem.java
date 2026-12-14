@@ -24,13 +24,6 @@ public final class CategorizedItem {
     }
 
     public String getFormattedStat(SortCriteria criteria) {
-        double value = getStat(criteria);
-        if (value >= Double.MAX_VALUE / 2) {
-            return "\u221e";
-        }
-        if (value == (long) value) {
-            return String.valueOf((long) value);
-        }
-        return String.format("%.1f", value);
+        return StatFormatter.format(getStat(criteria));
     }
 }

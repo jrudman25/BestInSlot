@@ -3,8 +3,10 @@ package com.bestinslot.client.query;
 import com.google.common.collect.Multimap;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
+import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemAxe;
 import net.minecraft.item.EnumAction;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemBow;
@@ -14,6 +16,7 @@ import net.minecraft.item.ItemSpade;
 import net.minecraft.item.ItemStack;
 import net.minecraft.init.Blocks;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.util.NonNullList;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
 
 import javax.annotation.Nullable;
@@ -34,14 +37,15 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
     public List<CategorizedItem> query(ItemCategory category, SortCriteria sort, final boolean ascending) {
         List<CategorizedItem> results = new ArrayList<CategorizedItem>();
         for (Item item : ForgeRegistries.ITEMS) {
-            ItemStack stack = new ItemStack(item);
-            if (stack.isEmpty()) {
-                continue;
-            }
+            for (ItemStack stack : collectItemVariants(item)) {
+                if (stack.isEmpty()) {
+                    continue;
+                }
 
-            CategorizedItem result = classify(stack, category);
-            if (result != null) {
-                results.add(result);
+                CategorizedItem result = classify(stack, category);
+                if (result != null) {
+                    results.add(result);
+                }
             }
         }
 
@@ -52,8 +56,33 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
         return results;
     }
 
+    static List<ItemStack> collectItemVariants(Item item) {
+        NonNullList<ItemStack> subItems = NonNullList.create();
+        item.getSubItems(CreativeTabs.SEARCH, subItems);
+
+        List<ItemStack> variants = new ArrayList<ItemStack>();
+        for (ItemStack subItem : subItems) {
+            if (!containsVariant(variants, subItem)) {
+                variants.add(subItem);
+            }
+        }
+        if (variants.isEmpty()) {
+            variants.add(new ItemStack(item));
+        }
+        return variants;
+    }
+
+    private static boolean containsVariant(List<ItemStack> variants, ItemStack candidate) {
+        for (ItemStack variant : variants) {
+            if (variant.isItemEqual(candidate) && ItemStack.areItemStackTagsEqual(variant, candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Nullable
-    private CategorizedItem classify(ItemStack stack, ItemCategory category) {
+    CategorizedItem classify(ItemStack stack, ItemCategory category) {
         switch (category) {
             case MELEE_WEAPONS:
                 return classifyMelee(stack);
@@ -67,6 +96,8 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
                 return classifyArmor(stack, EntityEquipmentSlot.FEET);
             case PICKAXE:
                 return classifyTool(stack, ToolType.PICKAXE);
+            case AXE:
+                return classifyTool(stack, ToolType.AXE);
             case SHOVEL:
                 return classifyTool(stack, ToolType.SHOVEL);
             case HOE:
@@ -158,24 +189,21 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
     private static double attributeValue(Multimap<String, AttributeModifier> modifiers,
                                          net.minecraft.entity.ai.attributes.IAttribute attribute,
                                          double baseValue) {
-        double value = baseValue;
+        List<AttributeCalculator.Modifier> relevantModifiers = new ArrayList<AttributeCalculator.Modifier>();
         for (AttributeModifier modifier : modifiers.get(attribute.getName())) {
+            AttributeCalculator.Operation operation = null;
             if (modifier.getOperation() == 0) {
-                value += modifier.getAmount();
+                operation = AttributeCalculator.Operation.ADD_VALUE;
+            } else if (modifier.getOperation() == 1) {
+                operation = AttributeCalculator.Operation.ADD_MULTIPLIED_BASE;
+            } else if (modifier.getOperation() == 2) {
+                operation = AttributeCalculator.Operation.ADD_MULTIPLIED_TOTAL;
+            }
+            if (operation != null) {
+                relevantModifiers.add(new AttributeCalculator.Modifier(operation, modifier.getAmount()));
             }
         }
-        double valueAfterAdditions = value;
-        for (AttributeModifier modifier : modifiers.get(attribute.getName())) {
-            if (modifier.getOperation() == 1) {
-                value += valueAfterAdditions * modifier.getAmount();
-            }
-        }
-        for (AttributeModifier modifier : modifiers.get(attribute.getName())) {
-            if (modifier.getOperation() == 2) {
-                value *= 1.0 + modifier.getAmount();
-            }
-        }
-        return attribute.clampValue(value);
+        return attribute.clampValue(AttributeCalculator.calculate(baseValue, relevantModifiers));
     }
 
     private enum ToolType {
@@ -188,6 +216,17 @@ public final class AttributeQueryProvider implements ItemQueryProvider {
             @Override
             IBlockState getRepresentativeBlock() {
                 return Blocks.STONE.getDefaultState();
+            }
+        },
+        AXE {
+            @Override
+            boolean matches(Item item) {
+                return item instanceof ItemAxe;
+            }
+
+            @Override
+            IBlockState getRepresentativeBlock() {
+                return Blocks.LOG.getDefaultState();
             }
         },
         SHOVEL {
